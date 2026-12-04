@@ -3,6 +3,7 @@
 .idea
 .vscode
 .venv
+.env
 **/__pycache__
 **/*.py[co]
 static
@@ -10,4 +11,3 @@ media
 rootfiles
 *.sqlite3
 *.sql
-tloq/local_settings.py

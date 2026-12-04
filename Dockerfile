@@ -15,7 +15,6 @@ COPY --from=python-deps /venv /venv
 ENV PATH=/venv/bin:$PATH
 WORKDIR /app
 COPY . .
-COPY .k8s.settings.py tloq/local_settings.py
 RUN export BUILD_MODE=1 \
  && python manage.py collectstatic --noinput \
  && python manage.py compilemessages \
@@ -28,11 +27,11 @@ COPY --from=build /app /app
 WORKDIR /app
 ENV PATH=/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
-    DJANGO_SETTINGS_MODULE=tloq.settings \
+    DJANGO_SETTINGS_MODULE=config.settings \
     HOME=/tmp
 USER 1000:1000
 EXPOSE 8000
-CMD ["gunicorn", "tloq.wsgi:application", \
+CMD ["gunicorn", "config.wsgi:application", \
      "--bind", "0.0.0.0:8000", \
      "--workers", "3", \
      "--timeout", "120", \

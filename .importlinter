@@ -1,0 +1,35 @@
+[importlinter]
+root_packages =
+    config
+    tloq
+
+[importlinter:contract:layers]
+name = Apps depend downwards only
+type = layers
+containers =
+    tloq
+layers =
+    notifications | audit
+    results
+    delivery
+    authoring
+    organizations
+    accounts
+    core
+
+[importlinter:contract:delivery]
+name = Delivery reads authoring only through its selectors
+type = forbidden
+source_modules =
+    tloq.delivery
+forbidden_modules =
+    tloq.accounts
+    tloq.organizations
+    tloq.authoring.models
+    tloq.authoring.services
+    tloq.authoring.views
+    tloq.authoring.admin
+    tloq.results
+    tloq.notifications
+    tloq.audit
+allow_indirect_imports = True
