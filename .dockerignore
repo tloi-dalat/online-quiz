@@ -3,6 +3,7 @@
 .idea
 .vscode
 .venv
+.env
 **/__pycache__
 **/*.py[co]
 static

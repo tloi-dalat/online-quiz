@@ -1,33 +1,25 @@
-import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from django.utils.translation import gettext_lazy as _
 from django_jinja.builtins import DEFAULT_EXTENSIONS
+from environs import Env
 from jinja2 import select_autoescape
 
 
-def _env(key, default=None, required=False, cast=str):
-    v = os.environ.get(key)
-    if v is None or v == '':
-        if required and not os.environ.get('BUILD_MODE'):
-            raise RuntimeError('missing required environment variable: %s' % key)
-        return default
-    if cast is bool:
-        return v.strip().lower() in ('1', 'true', 'yes', 'on')
-    if cast is list:
-        return [x.strip() for x in v.split(',') if x.strip()]
-    return cast(v)
-
-
 BASE_DIR = Path(__file__).resolve().parent.parent
+env = Env()
+env.read_env(BASE_DIR / '.env', recurse=False)
+BUILD = env.bool('BUILD_MODE', default=False)
 
-SITE_FULL_URL = _env('SITE_FULL_URL', 'http://localhost', required=True).rstrip('/')
+
+SITE_FULL_URL = (env.str('SITE_FULL_URL', default='http://localhost') if BUILD
+                 else env.str('SITE_FULL_URL')).rstrip('/')
 _DOMAIN = urlsplit(SITE_FULL_URL).hostname
 
-SECRET_KEY = _env('SECRET_KEY', 'build-only', required=True)
-DEBUG = _env('DEBUG', False, cast=bool)
-ALLOWED_HOSTS = _env('ALLOWED_HOSTS', [_DOMAIN], cast=list)
+SECRET_KEY = env.str('SECRET_KEY', default='build-only') if BUILD else env.str('SECRET_KEY')
+DEBUG = env.bool('DEBUG', default=False)
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[_DOMAIN])
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CSRF_TRUSTED_ORIGINS = [SITE_FULL_URL]
@@ -35,9 +27,9 @@ SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
 SITE_ID = 1
-SITE_NAME = _env('SITE_NAME', 'TLOQ')
-SITE_LONG_NAME = _env('SITE_LONG_NAME', 'TLOQ: Thang Long Da Lat Online Quiz')
-SITE_ADMIN_EMAIL = _env('SITE_ADMIN_EMAIL', 'support@tloi.vn')
+SITE_NAME = env.str('SITE_NAME', default='TLOQ')
+SITE_LONG_NAME = env.str('SITE_LONG_NAME', default='TLOQ: Thang Long Da Lat Online Quiz')
+SITE_ADMIN_EMAIL = env.str('SITE_ADMIN_EMAIL', default='support@tloi.vn')
 
 INSTALLED_APPS = (
     'django.contrib.admin',
@@ -123,12 +115,12 @@ TEMPLATES = [
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': _env('DATABASE_NAME', 'online_quiz'),
-        'USER': _env('DATABASE_USER', 'online_quiz'),
-        'PASSWORD': _env('DATABASE_PASSWORD', ''),
-        'HOST': _env('DATABASE_HOST', 'postgres-primary.database.svc.cluster.local'),
-        'PORT': _env('DATABASE_PORT', 5432, cast=int),
-        'CONN_MAX_AGE': _env('DATABASE_CONN_MAX_AGE', 60, cast=int),
+        'NAME': env.str('DATABASE_NAME', default='online_quiz'),
+        'USER': env.str('DATABASE_USER', default='online_quiz'),
+        'PASSWORD': env.str('DATABASE_PASSWORD', default=''),
+        'HOST': env.str('DATABASE_HOST', default='postgres-primary.database.svc.cluster.local'),
+        'PORT': env.int('DATABASE_PORT', default=5432),
+        'CONN_MAX_AGE': env.int('DATABASE_CONN_MAX_AGE', default=60),
         'CONN_HEALTH_CHECKS': True,
     },
 }
@@ -144,14 +136,14 @@ class _NoMigrations(dict):
 
 MIGRATION_MODULES = _NoMigrations()
 
-_redis_password = _env('REDIS_PASSWORD', '')
+_redis_password = env.str('REDIS_PASSWORD', default='')
 _redis_base = 'redis://%s%s:%s' % (':%s@' % _redis_password if _redis_password else '',
-                                   _env('REDIS_HOST', 'redis'), _env('REDIS_PORT', 6379, cast=int))
+                                   env.str('REDIS_HOST', default='redis'), env.int('REDIS_PORT', default=6379))
 
 CACHES = {
     'default': {
         'BACKEND': 'django_redis.cache.RedisCache',
-        'LOCATION': '%s/%s' % (_redis_base, _env('REDIS_CACHE_DB', 1, cast=int)),
+        'LOCATION': '%s/%s' % (_redis_base, env.int('REDIS_CACHE_DB', default=1)),
         'OPTIONS': {'CLIENT_CLASS': 'django_redis.client.DefaultClient'},
     },
 }
@@ -174,7 +166,7 @@ STATICFILES_FINDERS = (
     'django.contrib.staticfiles.finders.AppDirectoriesFinder',
 )
 STATICFILES_DIRS = [BASE_DIR / 'resources']
-STATIC_ROOT = _env('STATIC_ROOT', str(BASE_DIR / 'static'))
+STATIC_ROOT = env.str('STATIC_ROOT', default=str(BASE_DIR / 'static'))
 STATIC_URL = '/static/'
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
@@ -182,19 +174,19 @@ STORAGES = {
 }
 WHITENOISE_ROOT = BASE_DIR / 'rootfiles'
 
-MEDIA_ROOT = _env('MEDIA_ROOT', '/media')
-MEDIA_URL = _env('MEDIA_URL', '/media/')
+MEDIA_ROOT = env.str('MEDIA_ROOT', default='/media')
+MEDIA_URL = env.str('MEDIA_URL', default='/media/')
 
-EMAIL_BACKEND = _env('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
-EMAIL_HOST = _env('EMAIL_HOST', 'localhost')
-EMAIL_PORT = _env('EMAIL_PORT', 25, cast=int)
-EMAIL_USE_TLS = _env('EMAIL_USE_TLS', False, cast=bool)
-EMAIL_HOST_USER = _env('EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD = _env('EMAIL_HOST_PASSWORD', '')
-EMAIL_TIMEOUT = _env('EMAIL_TIMEOUT', 10, cast=int)
-DEFAULT_FROM_EMAIL = _env('DEFAULT_FROM_EMAIL', 'TLOI Support <support@tloi.vn>')
-SERVER_EMAIL = _env('SERVER_EMAIL', 'support@tloi.vn')
-ADMINS = tuple(tuple(pair.split(':', 1)) for pair in _env('ADMINS', [], cast=list) if ':' in pair)
+EMAIL_BACKEND = env.str('EMAIL_BACKEND', default='django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = env.str('EMAIL_HOST', default='localhost')
+EMAIL_PORT = env.int('EMAIL_PORT', default=25)
+EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=False)
+EMAIL_HOST_USER = env.str('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = env.str('EMAIL_HOST_PASSWORD', default='')
+EMAIL_TIMEOUT = env.int('EMAIL_TIMEOUT', default=10)
+DEFAULT_FROM_EMAIL = env.str('DEFAULT_FROM_EMAIL', default='TLOI Support <support@tloi.vn>')
+SERVER_EMAIL = env.str('SERVER_EMAIL', default='support@tloi.vn')
+ADMINS = tuple(tuple(pair.split(':', 1)) for pair in env.list('ADMINS', default=[]) if ':' in pair)
 
 LOGGING = {
     'version': 1,
@@ -208,6 +200,6 @@ LOGGING = {
     },
     'loggers': {
         'django.request': {'handlers': ['mail_admins', 'console'], 'level': 'ERROR', 'propagate': False},
-        '': {'handlers': ['console'], 'level': _env('LOG_LEVEL', 'INFO')},
+        '': {'handlers': ['console'], 'level': env.str('LOG_LEVEL', default='INFO')},
     },
 }
