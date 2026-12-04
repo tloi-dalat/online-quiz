@@ -10,4 +10,3 @@ media
 rootfiles
 *.sqlite3
 *.sql
-tloq/local_settings.py
